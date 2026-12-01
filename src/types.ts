@@ -69,6 +69,40 @@ export interface LoginResponse {
   username: string;
 }
 
+/** 已保存材料的列表项 */
+export interface SavedSummary {
+  id: string;
+  title: string;
+  subject: string;
+  grade: string;
+  type: string;
+  createdAt: number;
+  questionChars: number;
+  hasAnswers: boolean;
+}
+
+/** 已保存材料的完整内容 */
+export interface SavedMaterial {
+  id: string;
+  title: string;
+  subject: string;
+  grade: string;
+  type: GenType;
+  questions: string;
+  answers: string;
+  createdAt: number;
+}
+
+export function savedToGenerated(material: SavedMaterial): GeneratedMaterial {
+  return {
+    title: material.title,
+    type: material.type,
+    questions: material.questions,
+    answers: material.answers,
+    content: joinContent(material.questions, material.answers),
+  };
+}
+
 /** 拼接导出用的完整内容：题目 + 答案 */
 export function joinContent(questions: string, answers: string): string {
   const q = questions.trim();

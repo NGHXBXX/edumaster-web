@@ -50,15 +50,18 @@ export function ClassroomMode({ material, onClose }: ClassroomModeProps) {
   const [color, setColor] = useState(COLORS[0].value);
   const [width, setWidth] = useState(4);
   const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
 
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const strokesRef = useRef<Stroke[]>([]);
+  const redoRef = useRef<Stroke[]>([]);
   const currentRef = useRef<Stroke | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
 
-  const content = edition === 'teacher' ? material.content : material.questions;
-  const title = `${material.title}-${edition === 'teacher' ? '教师版' : '学生版'}`;
+  // 题目始终展示；答案默认收起，可按需展示（题目与答案分离）
+  const content = material.questions;
+  const title = `${material.title}-${edition === 'teacher' ? '含答案' : '学生版（无答案）'}`;
 
   const drawStroke = useCallback((stroke: Stroke) => {
     const ctx = ctxRef.current;
@@ -111,10 +114,12 @@ export function ClassroomMode({ material, onClose }: ClassroomModeProps) {
   // 内容/版本变化后清空旧批注（坐标已错位）并重算画布
   useLayoutEffect(() => {
     strokesRef.current = [];
+    redoRef.current = [];
     currentRef.current = null;
     setCanUndo(false);
+    setCanRedo(false);
     resize();
-  }, [content, resize]);
+  }, [material, edition, resize]);
 
   // 字体加载完成、窗口缩放时重算画布尺寸
   useEffect(() => {
@@ -137,12 +142,24 @@ export function ClassroomMode({ material, onClose }: ClassroomModeProps) {
   }, []);
 
   const undo = useCallback(() => {
-    strokesRef.current.pop();
+    const stroke = strokesRef.current.pop();
+    if (!stroke) return;
+    redoRef.current.push(stroke);
     redraw();
     setCanUndo(strokesRef.current.length > 0);
+    setCanRedo(true);
   }, [redraw]);
 
-  // Esc 退出，Ctrl/Cmd+Z 撤销
+  const redo = useCallback(() => {
+    const stroke = redoRef.current.pop();
+    if (!stroke) return;
+    strokesRef.current.push(stroke);
+    redraw();
+    setCanUndo(true);
+    setCanRedo(redoRef.current.length > 0);
+  }, [redraw]);
+
+  // Esc 退出；Ctrl/Cmd+Z 撤销；Ctrl/Cmd+Shift+Z 或 Ctrl/Cmd+Y 重做
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -151,12 +168,18 @@ export function ClassroomMode({ material, onClose }: ClassroomModeProps) {
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
         event.preventDefault();
-        undo();
+        if (event.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        redo();
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [onClose, undo]);
+  }, [onClose, undo, redo]);
 
   const pointFrom = (event: ReactPointerEvent<HTMLCanvasElement>): Point => {
     const canvas = canvasRef.current;
@@ -169,15 +192,18 @@ export function ClassroomMode({ material, onClose }: ClassroomModeProps) {
     event.preventDefault();
     canvasRef.current?.setPointerCapture(event.pointerId);
     const eraser = tool === 'eraser';
+    // 粗细选择同时作用于画笔和橡皮
     const stroke: Stroke = {
       color,
-      width: eraser ? width * 4 : width,
+      width,
       eraser,
       points: [pointFrom(event)],
     };
     currentRef.current = stroke;
     strokesRef.current.push(stroke);
+    redoRef.current = []; // 新笔画会清空可重做的历史
     setCanUndo(true);
+    setCanRedo(false);
     drawStroke(stroke);
   }
 
@@ -197,11 +223,13 @@ export function ClassroomMode({ material, onClose }: ClassroomModeProps) {
   }
 
   function handleClear() {
-    if (strokesRef.current.length === 0) return;
+    if (strokesRef.current.length === 0 && redoRef.current.length === 0) return;
     if (!window.confirm('清空所有批注？')) return;
     strokesRef.current = [];
+    redoRef.current = [];
     redraw();
     setCanUndo(false);
+    setCanRedo(false);
   }
 
   function toggleTool(target: Tool) {
@@ -269,10 +297,13 @@ export function ClassroomMode({ material, onClose }: ClassroomModeProps) {
             className="tool-button"
             onClick={() => setEdition(edition === 'teacher' ? 'student' : 'teacher')}
           >
-            {edition === 'teacher' ? '当前：教师版（含答案）' : '当前：学生版（无答案）'}
+            {edition === 'teacher' ? '答案：显示中（点击隐藏）' : '答案：已隐藏（点击显示）'}
           </button>
           <button type="button" className="tool-button" disabled={!canUndo} onClick={undo}>
             撤销
+          </button>
+          <button type="button" className="tool-button" disabled={!canRedo} onClick={redo}>
+            重做
           </button>
           <button type="button" className="tool-button" onClick={handleClear}>
             清空批注
@@ -293,6 +324,11 @@ export function ClassroomMode({ material, onClose }: ClassroomModeProps) {
         <div className="classroom__sheet" ref={sheetRef}>
           <div className="classroom__meta">{title}</div>
           <RichText text={content} className="classroom__content" />
+          {edition === 'teacher' && material.answers.trim() !== '' && (
+            <div className="classroom__answers">
+              <RichText text={material.answers} className="classroom__content" />
+            </div>
+          )}
           <canvas
             ref={canvasRef}
             className={`classroom__canvas${tool === 'move' ? ' is-move' : ''}${tool === 'eraser' ? ' is-eraser' : ''}`}

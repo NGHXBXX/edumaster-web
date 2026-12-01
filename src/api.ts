@@ -1,4 +1,4 @@
-import type { ExportFormat, FormState, GenerationResponse, LoginResponse } from './types';
+import type { ExportFormat, FormState, GenerationResponse, LoginResponse, SavedMaterial, SavedSummary } from './types';
 
 /** 开发时走 vite 代理（同源），可在 .env 里用 VITE_API_BASE 指向独立后端域名 */
 const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '');
@@ -69,4 +69,24 @@ export const api = {
     }
     return response.blob();
   },
+
+  // ---- 已保存材料（题库）----
+  listSaved: () => request<SavedSummary[]>('/api/saved'),
+
+  getSaved: (id: string) => request<SavedMaterial>(`/api/saved/${id}`),
+
+  saveSaved: (payload: {
+    title: string;
+    subject: string;
+    grade: string;
+    type: string;
+    questions: string;
+    answers: string;
+  }) =>
+    request<SavedMaterial>('/api/saved', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteSaved: (id: string) => request<void>(`/api/saved/${id}`, { method: 'DELETE' }),
 };

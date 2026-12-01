@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
-import { sanitizeSvgMarkup, splitSvgBlocks } from '../lib/svg';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { sanitizeSvgMarkup } from '../lib/svg';
 
 interface RichTextProps {
   text: string;
@@ -7,35 +9,41 @@ interface RichTextProps {
 }
 
 /**
- * 渲染模型返回的 Markdown 文本：纯文本按原样保留（等宽换行排版），
- * ```svg 代码块渲染成内联矢量图（已做安全过滤）。
+ * 用真正的 Markdown 渲染（标题/表格/列表/加粗/分隔线一体成型），
+ * 让生成内容连贯成文，而不是被切成一段段；
+ * 模型输出的 ```svg 代码块渲染成行内矢量图（已做安全过滤）。
  */
 export function RichText({ text, className = '' }: RichTextProps) {
-  const segments = useMemo(() => splitSvgBlocks(text ?? ''), [text]);
+  const source = useMemo(() => text ?? '', [text]);
 
   return (
     <div className={`rich-text ${className}`.trim()}>
-      {segments.map((segment, index) =>
-        segment.kind === 'text' ? (
-          <span key={index}>{segment.text}</span>
-        ) : (
-          <SvgFigure key={index} source={segment.markup} />
-        ),
-      )}
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          code({ className: codeClassName, children, ...props }) {
+            const language = /language-(\w+)/.exec(codeClassName || '')?.[1]?.toLowerCase();
+            if (language === 'svg') {
+              const markup = sanitizeSvgMarkup(String(children).replace(/\n$/, ''));
+              if (markup) {
+                return <figure className="svg-figure" dangerouslySetInnerHTML={{ __html: markup }} />;
+              }
+              return (
+                <figure className="svg-figure svg-figure--broken">
+                  <pre>{String(children)}</pre>
+                </figure>
+              );
+            }
+            return (
+              <code className={codeClassName} {...props}>
+                {children}
+              </code>
+            );
+          },
+        }}
+      >
+        {source}
+      </ReactMarkdown>
     </div>
   );
-}
-
-function SvgFigure({ source }: { source: string }) {
-  const markup = useMemo(() => sanitizeSvgMarkup(source), [source]);
-
-  if (!markup) {
-    return (
-      <figure className="svg-figure svg-figure--broken">
-        <pre>{source.trim()}</pre>
-      </figure>
-    );
-  }
-  // markup 已过滤 script / on* / javascript: 链接，可安全内联
-  return <figure className="svg-figure" dangerouslySetInnerHTML={{ __html: markup }} />;
 }

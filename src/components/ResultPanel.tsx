@@ -10,6 +10,7 @@ interface ResultPanelProps {
   exporting: boolean;
   onMaterialChange: (material: GeneratedMaterial) => void;
   onExport: (edition: Edition, format: ExportFormat) => Promise<void>;
+  onSave: () => Promise<void>;
   onOpenClassroom: () => void;
 }
 
@@ -20,12 +21,14 @@ export function ResultPanel({
   exporting,
   onMaterialChange,
   onExport,
+  onSave,
   onOpenClassroom,
 }: ResultPanelProps) {
   const [editing, setEditing] = useState(false);
   const [edition, setEdition] = useState<Edition>('teacher');
   const [format, setFormat] = useState<ExportFormat>('PDF');
   const [copied, setCopied] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   const hasMaterial = Boolean(material);
   const hasAnswers = Boolean(material && material.answers.trim());
@@ -53,6 +56,16 @@ export function ResultPanel({
       setTimeout(() => setCopied(false), 1200);
     } catch {
       window.alert('复制失败，请手动选择文本复制');
+    }
+  }
+
+  async function handleSave() {
+    try {
+      await onSave();
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1600);
+    } catch (cause) {
+      window.alert(cause instanceof Error ? cause.message : '保存失败');
     }
   }
 
@@ -91,6 +104,9 @@ export function ResultPanel({
           </button>
           <button type="button" className="button button--secondary" onClick={handleCopy} disabled={!hasMaterial}>
             {copied ? '已复制' : '复制'}
+          </button>
+          <button type="button" className="button button--secondary" onClick={handleSave} disabled={!hasMaterial}>
+            {saved ? '已保存' : '保存'}
           </button>
         </div>
       </div>
