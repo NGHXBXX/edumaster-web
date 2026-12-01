@@ -205,11 +205,14 @@ input:focus, textarea:focus, select:focus { border-color: #3c7be5; box-shadow: 0
   padding: 24px;
   display: flex;
   justify-content: center;
+  align-items: flex-start; /* 关键：不让 sheet 被拉伸成一屏高，按内容高度 */
   -webkit-overflow-scrolling: touch;
 }
 .classroom__sheet {
   position: relative;
   width: min(1100px, 100%);
+  min-height: 100%; /* 内容少时铺满一屏，内容多时随内容撑高 */
+  flex-shrink: 0;
   background: #fff;
   border-radius: 10px;
   padding: 44px 52px;
