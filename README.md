@@ -1,6 +1,6 @@
 # EduMaster Web（前端）
 
-EduMaster 的前端，React 18 + Vite + TypeScript。与后端（Spring Boot 3 仓库 `EduMaster`）分离，通过 `/api` 交互。
+EduMaster 的前端，React 19 + Vite + TypeScript。与后端（Spring Boot 3 仓库 `EduMaster`）分离，通过 `/api` 交互。
 
 ## 功能
 
